@@ -1,0 +1,152 @@
+# Machine-readable steps for plan.md. Schema: ejadah-control-center/quality/schema/plan-steps.schema.json
+# plan_version = first 12 hex of `git hash-object plan.md` (blob id, so it is known before commit).
+# Every commit implementing a step carries the trailers Plan / Plan-Step / Plan-Version.
+# `verify` runs from the root of `verify_repo` at the step's head commit; exit 0 = step holds.
+plan: PLAN-2026-11-30-quality-loop
+plan_version: b5c46dcdaf1d
+plan_file: plan.md
+steps:
+  - id: P0.1
+    title: Quality Loop doctrine
+    repos: [ejadah-foundation]
+    paths: [engineering/Quality_Loop.md]
+    done_when: the doctrine states the three pillars, derived state, tests-first and plan trailers
+    verify_repo: ejadah-foundation
+    verify: grep -q "Plans map to commits" engineering/Quality_Loop.md
+    depends_on: []
+  - id: P0.2
+    title: Finding, surface, quality, triage-rule and plan-steps schemas
+    repos: [ejadah-control-center]
+    paths: [quality/schema/**, quality/lib/**, quality/bin/**, quality/package.json, quality/package-lock.json, quality/.gitignore, quality/README.md, quality/test/schema.test.mjs, quality/test/fixtures/finding-good.yaml]
+    done_when: every schema compiles and the test fixtures validate
+    verify_repo: ejadah-control-center
+    verify: npm --prefix quality ci --silent && node --test quality/test/schema.test.mjs
+    depends_on: []
+  - id: P0.3
+    title: Backfill S-205..S-210 as FND-0001..FND-0006 with observed_in
+    repos: [ejadah-control-center]
+    paths: [quality/findings/**, quality/surfaces/sanad.yaml, quality/test/findings.test.mjs]
+    done_when: the 6 backfilled findings validate and each names view and element
+    verify_repo: ejadah-control-center
+    verify: npm --prefix quality ci --silent && node quality/bin/quality.mjs check findings && node --test quality/test/findings.test.mjs
+    depends_on: [P0.2]
+  - id: P0.4
+    title: Quality labels in the estate schema
+    repos: [ejadah-control-center]
+    paths: [organization/github-schema.yaml]
+    done_when: found-by/monkey, severity/S1..S4 and agent-ok are declared
+    verify_repo: ejadah-control-center
+    verify: grep -q "found-by/monkey" organization/github-schema.yaml && grep -q "severity/S1" organization/github-schema.yaml && grep -q "agent-ok" organization/github-schema.yaml
+    depends_on: []
+  - id: P0a.1
+    title: Plan registry (this plan in Git, steps.yaml)
+    repos: [ejadah-foundation]
+    paths: [plans/**]
+    done_when: plan.md and steps.yaml are committed and steps.yaml validates
+    verify_repo: ejadah-foundation
+    verify: test -f plans/PLAN-2026-11-30-quality-loop/plan.md && test -f plans/PLAN-2026-11-30-quality-loop/steps.yaml
+    depends_on: []
+  - id: P0a.2
+    title: trace.mjs ledger and plan verify
+    repos: [ejadah-control-center]
+    paths: [quality/plans/**, quality/bin/**, quality/test/plans.test.mjs, quality/test/fixtures/plans/**]
+    done_when: the trace fixture reports exactly its 3 planted problems (orphan, out-of-scope file, failing verify)
+    verify_repo: ejadah-control-center
+    verify: npm --prefix quality ci --silent && node --test quality/test/plans.test.mjs
+    depends_on: [P0.2]
+  - id: P0a.3
+    title: commit-msg hook and quality-plan-gate workflow template
+    repos: [ejadah-control-center]
+    paths: [quality/hooks/**, workflow-templates/quality-plan-gate.yml, .ejadah/plan-scope.yaml, quality/test/hook.test.mjs]
+    done_when: the hook rejects a commit under plan-scoped paths without trailers and accepts one with them
+    verify_repo: ejadah-control-center
+    verify: npm --prefix quality ci --silent && node --test quality/test/hook.test.mjs
+    depends_on: [P0a.2]
+  - id: P0b.1
+    title: Acceptance suite, golden operators, known-answer and hold-out corpora (test-author agent)
+    repos: [ejadah-control-center]
+    paths: [quality/testdata/**, quality/test/acceptance/**]
+    done_when: the suite runs red for the right reasons and a human has signed answers.json
+    verify_repo: ejadah-control-center
+    verify: node quality/bin/quality.mjs check answers-signed
+    depends_on: [P0.2]
+  - id: P0b.2
+    title: Unit dictionary and reference tests
+    repos: [ejadah-control-center]
+    paths: [quality/units/**, quality/test/units.test.mjs]
+    done_when: NIST SP 811 reference values, round trips, delta vs absolute and the ambiguity table pass
+    verify_repo: ejadah-control-center
+    verify: npm --prefix quality ci --silent && node --test quality/test/units.test.mjs
+    depends_on: [P0.2]
+  - id: P1.1
+    title: Extract sweep.mjs helpers into quality/monkey/lib
+    repos: [ejadah-control-center]
+    paths: [quality/monkey/lib/**]
+    done_when: the 2026-11-29 sweep results reproduce byte-identically, twice
+    verify_repo: ejadah-control-center
+    verify: node quality/monkey/run.mjs --repo Sanad --replay 2026-11-29 --check
+    depends_on: [P0b.1]
+  - id: P1.2
+    title: quantity and spec engines
+    repos: [ejadah-control-center]
+    paths: [quality/monkey/engines/quantity/**, quality/monkey/engines/spec/**, quality/monkey/operators/**]
+    done_when: the acceptance suite's quantity and spec cases pass
+    verify_repo: ejadah-control-center
+    verify: npm --prefix quality test -- --test-name-pattern="acceptance (quantity|spec)"
+    depends_on: [P0b.1, P0b.2, P1.1]
+  - id: P1.3
+    title: Sanad surface registry and census
+    repos: [ejadah-control-center, Sanad]
+    paths: [quality/surfaces/**, .ejadah/quality.yaml, .ejadah/quality-expected.json]
+    done_when: the census lists every contributed view and command and each is registered or explicitly excluded
+    verify_repo: ejadah-control-center
+    verify: node quality/bin/quality.mjs check census --repo ../Sanad
+    depends_on: [P0.3]
+  - id: P2.1
+    title: tree-sitter code engine (C first) with control twins, metamorphic pairs, boundary sweep
+    repos: [ejadah-control-center]
+    paths: [quality/monkey/engines/code/**, quality/monkey/modes/**]
+    done_when: ROR, boundary and negation mutants on cold-chain C produce an impact matrix and the metamorphic pairs are quiet
+    verify_repo: ejadah-control-center
+    verify: npm --prefix quality test -- --test-name-pattern="acceptance code"
+    depends_on: [P1.2]
+  - id: P3.1
+    title: Clustering, triage rules and the triage labelled set
+    repos: [ejadah-control-center]
+    paths: [quality/triage/**]
+    done_when: the rules reproduce the human classes for S-205..S-210 and the 2026-11-29 triage file
+    verify_repo: ejadah-control-center
+    verify: npm --prefix quality test -- --test-name-pattern=triage
+    depends_on: [P0.3, P2.1]
+  - id: P3.2
+    title: Issue and board sync (dry-run first), quality check
+    repos: [ejadah-control-center]
+    paths: [quality/sync/**]
+    done_when: golden issue bodies and board rows match, and a second run creates nothing
+    verify_repo: ejadah-control-center
+    verify: npm --prefix quality test -- --test-name-pattern=sync
+    depends_on: [P3.1]
+  - id: P4.1
+    title: Fix gate, fleet hook, regression ledger
+    repos: [ejadah-control-center]
+    paths: [workflow-templates/quality-fix-gate.yml, organization/scripts/runner.py, quality/gate/**]
+    done_when: FND-0006 (#4142) goes repro, draft PR, gate, merge, verified; the gate rejects an assertion-only edit
+    verify_repo: ejadah-control-center
+    verify: npm --prefix quality test -- --test-name-pattern=gate
+    depends_on: [P3.2]
+  - id: P5.1
+    title: Product mutation testing (Stryker on Sanad TS, mutmut on Python tools)
+    repos: [ejadah-control-center, Sanad]
+    paths: [quality/product-mutation/**, stryker.conf.json]
+    done_when: mutation score per capability appears in the scorecard
+    verify_repo: ejadah-control-center
+    verify: node quality/bin/quality.mjs check scorecard --has product-mutation
+    depends_on: [P3.1]
+  - id: P6.1
+    title: Estate rollout and nightly
+    repos: [ejadah-control-center]
+    paths: [organization/github-bootstrap.py, workflow-templates/quality-monkey.yml, quality/FINDINGS.md]
+    done_when: every repo has a census, at least one surface, control twins and a green fast tier
+    verify_repo: ejadah-control-center
+    verify: node quality/bin/quality.mjs check estate --root ..
+    depends_on: [P4.1]
