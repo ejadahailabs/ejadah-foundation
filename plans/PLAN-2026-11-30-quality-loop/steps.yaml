@@ -2,6 +2,7 @@
 # plan_version = first 12 hex of `git hash-object plan.md` (blob id, so it is known before commit).
 # Every commit implementing a step carries the trailers Plan / Plan-Step / Plan-Version.
 # `verify` runs from the root of `verify_repo` at the step's head commit; exit 0 = step holds.
+# $EJADAH_ROOT is the estate root (the folder holding the repos), for checks that read another repo.
 plan: PLAN-2026-11-30-quality-loop
 plan_version: b5c46dcdaf1d
 plan_file: plan.md
@@ -65,7 +66,7 @@ steps:
   - id: P0b.1
     title: Acceptance suite, golden operators, known-answer and hold-out corpora (test-author agent)
     repos: [ejadah-control-center]
-    paths: [quality/testdata/**, quality/test/acceptance/**, quality/package.json]
+    paths: [quality/testdata/**, quality/test/acceptance/**, quality/package.json, quality/bin/**]
     done_when: the suite runs red for the right reasons and a human has signed answers.json
     verify_repo: ejadah-control-center
     verify: npm --prefix quality ci --silent && node quality/bin/quality.mjs check answers-signed
@@ -89,34 +90,34 @@ steps:
   - id: P1.2
     title: quantity and spec engines
     repos: [ejadah-control-center]
-    paths: [quality/monkey/engines/quantity/**, quality/monkey/engines/spec/**, quality/monkey/operators/**]
-    done_when: the acceptance suite's quantity and spec cases pass
+    paths: [quality/monkey/engines/quantity/**, quality/monkey/engines/spec/**, quality/monkey/operators/**, quality/monkey/run.mjs, quality/schema/impact.schema.json]
+    done_when: the acceptance operator goldens and properties pass
     verify_repo: ejadah-control-center
-    verify: npm --prefix quality test -- --test-name-pattern="acceptance (quantity|spec)"
-    depends_on: [P0b.1, P0b.2, P1.1]
+    verify: npm --prefix quality ci --silent && node --test quality/test/acceptance/operators.test.mjs
+    depends_on: [P0b.1, P0b.2]
   - id: P1.3
     title: Sanad surface registry and census
     repos: [ejadah-control-center, Sanad]
-    paths: [quality/surfaces/**, .ejadah/quality.yaml, .ejadah/quality-expected.json]
+    paths: [quality/surfaces/**, quality/bin/**, .ejadah/quality.yaml, .ejadah/quality-expected.json]
     done_when: the census lists every contributed view and command and each is registered or explicitly excluded
     verify_repo: ejadah-control-center
-    verify: node quality/bin/quality.mjs check census --repo ../Sanad
+    verify: npm --prefix quality ci --silent && node quality/bin/quality.mjs check census --repo "$EJADAH_ROOT/Sanad"
     depends_on: [P0.3]
   - id: P2.1
     title: tree-sitter code engine (C first) with control twins, metamorphic pairs, boundary sweep
     repos: [ejadah-control-center]
-    paths: [quality/monkey/engines/code/**, quality/monkey/modes/**]
-    done_when: ROR, boundary and negation mutants on cold-chain C produce an impact matrix and the metamorphic pairs are quiet
+    paths: [quality/monkey/engines/code/**, quality/monkey/modes/**, quality/monkey/run.mjs, quality/schema/impact.schema.json]
+    done_when: ROR, boundary and negation mutants on cold-chain C produce an impact matrix and the metamorphic pairs are quiet (the known-answer corpus is the automated part; the cold-chain run is still to do)
     verify_repo: ejadah-control-center
-    verify: npm --prefix quality test -- --test-name-pattern="acceptance code"
+    verify: npm --prefix quality ci --silent && node --test quality/test/acceptance/operators.test.mjs quality/test/acceptance/corpus.test.mjs
     depends_on: [P1.2]
   - id: P3.1
     title: Clustering, triage rules and the triage labelled set
     repos: [ejadah-control-center]
     paths: [quality/triage/**]
-    done_when: the rules reproduce the human classes for S-205..S-210 and the 2026-11-29 triage file
+    done_when: the rules reproduce the human classes for S-205..S-210 and the 2026-11-29 triage file (4 label conflicts are todo until the owner decides)
     verify_repo: ejadah-control-center
-    verify: npm --prefix quality test -- --test-name-pattern=triage
+    verify: npm --prefix quality ci --silent && node --test quality/test/acceptance/triage.test.mjs
     depends_on: [P0.3, P2.1]
   - id: P3.2
     title: Issue and board sync (dry-run first), quality check
@@ -124,7 +125,7 @@ steps:
     paths: [quality/sync/**]
     done_when: golden issue bodies and board rows match, and a second run creates nothing
     verify_repo: ejadah-control-center
-    verify: npm --prefix quality test -- --test-name-pattern=sync
+    verify: npm --prefix quality ci --silent && node --test quality/test/acceptance/sync.test.mjs
     depends_on: [P3.1]
   - id: P4.1
     title: Fix gate, fleet hook, regression ledger
@@ -132,7 +133,7 @@ steps:
     paths: [workflow-templates/quality-fix-gate.yml, organization/scripts/runner.py, quality/gate/**]
     done_when: FND-0006 (#4142) goes repro, draft PR, gate, merge, verified; the gate rejects an assertion-only edit
     verify_repo: ejadah-control-center
-    verify: npm --prefix quality test -- --test-name-pattern=gate
+    verify: npm --prefix quality ci --silent && node --test quality/test/acceptance/gate.test.mjs
     depends_on: [P3.2]
   - id: P5.1
     title: Product mutation testing (Stryker on Sanad TS, mutmut on Python tools)
