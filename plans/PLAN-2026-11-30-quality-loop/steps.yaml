@@ -65,10 +65,10 @@ steps:
   - id: P0b.1
     title: Acceptance suite, golden operators, known-answer and hold-out corpora (test-author agent)
     repos: [ejadah-control-center]
-    paths: [quality/testdata/**, quality/test/acceptance/**]
+    paths: [quality/testdata/**, quality/test/acceptance/**, quality/package.json]
     done_when: the suite runs red for the right reasons and a human has signed answers.json
     verify_repo: ejadah-control-center
-    verify: node quality/bin/quality.mjs check answers-signed
+    verify: npm --prefix quality ci --silent && node quality/bin/quality.mjs check answers-signed
     depends_on: [P0.2]
   - id: P0b.2
     title: Unit dictionary and reference tests
